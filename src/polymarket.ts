@@ -9,6 +9,7 @@ export interface GammaMarket {
   liquidityNum?: number;
   active: boolean;
   closed: boolean;
+  events?: Array<{ slug: string }>;
 }
 
 export interface ParsedMarket {
@@ -19,6 +20,7 @@ export interface ParsedMarket {
   prices: number[];
   clobTokenIds: string[];
   volume24hr: number;
+  url: string;
 }
 
 export interface OrderLevel {
@@ -72,15 +74,23 @@ export async function fetchTopActiveMarkets(
 
   const rawMarkets = (await response.json()) as GammaMarket[];
 
-  return rawMarkets.map((m) => ({
-    id: m.id,
-    question: m.question,
-    slug: m.slug,
-    outcomes: parseStringArray(m.outcomes),
-    prices: parseStringArray(m.outcomePrices).map(Number),
-    clobTokenIds: parseStringArray(m.clobTokenIds),
-    volume24hr: Number(m.volume24hr ?? 0),
-  }));
+  return rawMarkets.map((m) => {
+    const eventSlug = m.events?.[0]?.slug;
+    const url = eventSlug
+      ? `https://polymarket.com/event/${eventSlug}/${m.slug}`
+      : `https://polymarket.com/event/${m.slug}`;
+
+    return {
+      id: m.id,
+      question: m.question,
+      slug: m.slug,
+      outcomes: parseStringArray(m.outcomes),
+      prices: parseStringArray(m.outcomePrices).map(Number),
+      clobTokenIds: parseStringArray(m.clobTokenIds),
+      volume24hr: Number(m.volume24hr ?? 0),
+      url,
+    };
+  });
 }
 
 export async function fetchOrderBook(tokenId: string): Promise<OrderBook> {
