@@ -33,6 +33,16 @@ export interface OrderBook {
   asks: OrderLevel[];
 }
 
+interface OrderBookSide {
+  price: string | number;
+  size: string | number;
+}
+
+interface OrderBookSummary {
+  bestAsk: number | null;
+  bestAskSize: number;
+}
+
 const GAMMA_API_URL = "https://gamma-api.polymarket.com";
 const CLOB_API_URL = "https://clob.polymarket.com";
 
@@ -48,12 +58,16 @@ function parseStringArray(raw: string[] | string | undefined): string[] {
   }
 }
 
-export async function fetchTopActiveMarkets(limit = 5): Promise<ParsedMarket[]> {
+export async function fetchTopActiveMarkets(
+  limit = 5,
+): Promise<ParsedMarket[]> {
   const url = `${GAMMA_API_URL}/markets?active=true&closed=false&limit=${limit}&order=volume24hr&ascending=false`;
   const response = await fetch(url);
 
   if (!response.ok) {
-    throw new Error(`Gamma API error: ${response.status} ${response.statusText}`);
+    throw new Error(
+      `Gamma API error: ${response.status} ${response.statusText}`,
+    );
   }
 
   const rawMarkets = (await response.json()) as GammaMarket[];
@@ -74,8 +88,42 @@ export async function fetchOrderBook(tokenId: string): Promise<OrderBook> {
   const response = await fetch(url);
 
   if (!response.ok) {
-    throw new Error(`CLOB API error: ${response.status} ${response.statusText}`);
+    throw new Error(
+      `CLOB API error: ${response.status} ${response.statusText}`,
+    );
   }
 
   return (await response.json()) as OrderBook;
+}
+
+export function analyzeOrderBook(book: {
+  asks?: OrderBookSide[];
+}): OrderBookSummary {
+  if (!book.asks?.length) {
+    return { bestAsk: null, bestAskSize: 0 };
+  }
+
+  let bestAsk = Number.POSITIVE_INFINITY;
+  let bestAskSize = 0;
+
+  for (const ask of book.asks) {
+    const price = Number(ask.price);
+    const size = Number(ask.size);
+    if (Number.isFinite(price) && price < bestAsk) {
+      bestAsk = price;
+      bestAskSize = Number.isFinite(size) ? size : 0;
+    } else if (price === bestAsk) {
+      bestAskSize += Number.isFinite(size) ? size : 0;
+    }
+  }
+
+  if (!Number.isFinite(bestAsk)) {
+    return { bestAsk: null, bestAskSize: 0 };
+  }
+
+  return { bestAsk, bestAskSize };
+}
+
+export function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
